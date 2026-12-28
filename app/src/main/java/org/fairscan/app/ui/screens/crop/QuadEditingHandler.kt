@@ -23,7 +23,7 @@ class QuadEditingHandler {
 
     companion object {
         const val CORNER_RADIUS = 40f
-        const val CORNER_TOUCH_RADIUS = 90f
+        const val CORNER_TOUCH_RADIUS = 90f // this is only relevant for the system gesture exclusion in the QuadOverlay and used for certain tests; filtering has been removed
     }
 
     fun findTouchedCorner(
@@ -43,9 +43,9 @@ class QuadEditingHandler {
         displaySize: IntSize
     ): List<Int> {
         val corners = getCornerPositions(quad, containerSize, displaySize)
+        // sort all corners by distance, without filtering for a maximum distance
         return corners
             .mapIndexed { index, corner -> index to (touchPos - corner).getDistance() }
-            .filter { (_, distance) -> distance < CORNER_TOUCH_RADIUS }
             .sortedBy { (_, distance) -> distance }
             .map { (index, _) -> index }
     }
