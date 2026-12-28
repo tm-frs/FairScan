@@ -69,32 +69,28 @@ class QuadEditingHandlerTest {
         val nearTouch = Offset(topLeftScreen.x + 20f, topLeftScreen.y + 15f)
         assertThat(handler.findTouchedCorner(nearTouch, centeredQuad, containerSize, displaySize)).isEqualTo(0)
 
-        // Outside visual corner radius but inside expanded touch radius.
+        // Outside visual corner radius but inside expanded touch radius, and closest to that corner
         val outsideVisualButTouchable = Offset(topLeftScreen.x + 70f, topLeftScreen.y)
         assertThat((outsideVisualButTouchable - topLeftScreen).getDistance())
             .isGreaterThan(QuadEditingHandler.CORNER_RADIUS)
         assertThat(handler.findTouchedCorner(outsideVisualButTouchable, centeredQuad, containerSize, displaySize))
             .isEqualTo(0)
-
-        // Far from corners should return -1
-        val centerTouch = QuadCoordinateUtils.normalizedToScreen(Point(0.5, 0.5), containerSize, displaySize)
-        assertThat(handler.findTouchedCorner(centerTouch, centeredQuad, containerSize, displaySize)).isEqualTo(-1)
     }
 
     @Test
     fun findTouchedCorner_selectsClosestCornerWhenMultipleAreInTouchRadius() {
-        // Two corners close together so their touch areas overlap.
+        // Two corners close together
         val closeTopCornersQuad = closeTopCornersQuadForTouchRadius()
         val topLeftScreen = QuadCoordinateUtils.normalizedToScreen(closeTopCornersQuad.topLeft, containerSize, displaySize)
         val topRightScreen = QuadCoordinateUtils.normalizedToScreen(closeTopCornersQuad.topRight, containerSize, displaySize)
-        val towardCornerOffset = QuadEditingHandler.CORNER_TOUCH_RADIUS * 0.2f
+        val towardCornerOffset = QuadEditingHandler.CORNER_TOUCH_RADIUS * 0.2f // it could be larger, but it doesn't really matter
 
-        // Touch a bit to the left of topRight — inside both radii but closer to topRight (index 1).
+        // Touch a bit to the left of topRight — closer to topRight (index 1).
         val touchCloserToTopRight = Offset(topRightScreen.x - towardCornerOffset, topRightScreen.y)
         assertThat(handler.findTouchedCorner(touchCloserToTopRight, closeTopCornersQuad, containerSize, displaySize))
             .isEqualTo(1)
 
-        // Touch a bit to the right of topLeft — inside both radii but closer to topLeft (index 0).
+        // Touch a bit to the right of topLeft — closer to topLeft (index 0).
         val touchCloserToTopLeft = Offset(topLeftScreen.x + towardCornerOffset, topLeftScreen.y)
         assertThat(handler.findTouchedCorner(touchCloserToTopLeft, closeTopCornersQuad, containerSize, displaySize))
             .isEqualTo(0)
@@ -107,31 +103,22 @@ class QuadEditingHandlerTest {
 
     @Test
     fun findTouchedCornerCandidates_returnsAllCornersInRadiusSortedByDistance() {
-        // Single corner in range: only that corner returned.
-        val topLeftScreen = QuadCoordinateUtils.normalizedToScreen(centeredQuad.topLeft, containerSize, displaySize)
-        val single = handler.findTouchedCornerCandidates(topLeftScreen, centeredQuad, containerSize, displaySize)
-        assertThat(single).containsExactly(0)
-
-        // No corner in range: empty list.
-        val farAway = QuadCoordinateUtils.normalizedToScreen(Point(0.5, 0.5), containerSize, displaySize)
-        assertThat(handler.findTouchedCornerCandidates(farAway, centeredQuad, containerSize, displaySize)).isEmpty()
-
-        // Use a quad whose top two corners are spaced relative to CORNER_TOUCH_RADIUS.
+        // Use a quad whose top two corners are spaced relative to CORNER_TOUCH_RADIUS (arbitrary value, just pretty close).
         val closeTopCornersQuad = closeTopCornersQuadForTouchRadius()
         val closeTL = QuadCoordinateUtils.normalizedToScreen(closeTopCornersQuad.topLeft, containerSize, displaySize)
         val closeTR = QuadCoordinateUtils.normalizedToScreen(closeTopCornersQuad.topRight, containerSize, displaySize)
         val towardCornerOffset = QuadEditingHandler.CORNER_TOUCH_RADIUS * 0.2f
 
-        // Touch at midpoint: both in range, order may vary — but both must be present.
+        // Touch at midpoint: both possible, order may vary — but both must be present as 1st or 2nd condidate.
         val midpoint = Offset((closeTL.x + closeTR.x) / 2f, closeTL.y)
-        val bothCandidates = handler.findTouchedCornerCandidates(midpoint, closeTopCornersQuad, containerSize, displaySize)
+        val bothCandidates = handler.findTouchedCornerCandidates(midpoint, closeTopCornersQuad, containerSize, displaySize).subList(0, 2)
         assertThat(bothCandidates).containsExactlyInAnyOrder(0, 1)
 
         // Touch closer to topRight (index 1): topRight must be first in the list.
         val touchNearTR = Offset(closeTR.x - towardCornerOffset, closeTR.y)
-        val overlap = handler.findTouchedCornerCandidates(touchNearTR, closeTopCornersQuad, containerSize, displaySize)
+        val overlap = handler.findTouchedCornerCandidates(touchNearTR, closeTopCornersQuad, containerSize, displaySize).subList(0, 2)
         assertThat(overlap.first()).isEqualTo(1)   // topRight is closest
-        assertThat(overlap).contains(0)            // topLeft also a candidate
+        assertThat(overlap).contains(0)            // topLeft is the second-best candidate
 
         // Touch closer to topLeft (index 0): topLeft must be first.
         val touchNearTL = Offset(closeTL.x + towardCornerOffset, closeTL.y)
